@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, TimeZone, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::{
     coordinates::{Lla, Teme},
@@ -10,8 +10,8 @@ const SECONDS_PER_DAY: f64 = 24.0 * 60.0 * 60.0;
 /// A satellite object with orbital elements.
 #[derive(Clone, Debug)]
 pub struct Object {
-    epoch: DateTime<Utc>,
-    orbital_period: Duration,
+    epoch: Timestamp,
+    orbital_period: SignedDuration,
     elements: sgp4::Elements,
     constants: sgp4::Constants,
 }
@@ -24,10 +24,18 @@ impl Object {
     /// Returns [`sgp4::ElementsError`] if the elements cannot be initialized by
     /// SGP4.
     pub fn from_elements(elements: sgp4::Elements) -> Result<Self, sgp4::ElementsError> {
-        let orbital_period = Duration::seconds((SECONDS_PER_DAY / elements.mean_motion) as i64);
+        let orbital_period =
+            SignedDuration::from_secs((SECONDS_PER_DAY / elements.mean_motion) as i64);
+
+        let datetime = elements.datetime.and_utc();
+        let epoch = Timestamp::new(
+            datetime.timestamp(),
+            datetime.timestamp_subsec_nanos() as i32,
+        )
+        .unwrap();
 
         Ok(Self {
-            epoch: Utc.from_utc_datetime(&elements.datetime),
+            epoch,
             orbital_period,
             constants: sgp4::Constants::from_elements(&elements)?,
             elements,
@@ -40,13 +48,13 @@ impl Object {
     }
 
     /// Returns the UTC timestamp of the elements.
-    pub fn epoch(&self) -> DateTime<Utc> {
+    pub fn epoch(&self) -> Timestamp {
         self.epoch
     }
 
     /// Returns the orbital period of the object.
-    pub fn orbital_period(&self) -> &Duration {
-        &self.orbital_period
+    pub fn orbital_period(&self) -> SignedDuration {
+        self.orbital_period
     }
 
     /// Returns the SGP4 elements of the object.
@@ -59,8 +67,8 @@ impl Object {
     /// # Errors
     ///
     /// Returns [`sgp4::Error`] if SGP4 propagation fails.
-    pub fn predict(&self, time: &DateTime<Utc>) -> Result<State, sgp4::Error> {
-        let minutes_since_epoch = (*time - self.epoch).as_seconds_f64() / 60.0;
+    pub fn predict(&self, time: &Timestamp) -> Result<State, sgp4::Error> {
+        let minutes_since_epoch = time.duration_since(self.epoch).as_secs_f64() / 60.0;
 
         let prediction = self
             .constants

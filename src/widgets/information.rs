@@ -182,12 +182,12 @@ impl Information<'_> {
             ),
             (
                 t!("info-period").into(),
-                format!("{:.2} min", object.orbital_period().as_seconds_f64() / 60.0),
+                format!("{:.2} min", object.orbital_period().as_secs_f64() / 60.0),
             ),
             (t!("info-location").into(), format!("{city}, {country}")),
             (
                 t!("info-epoch").into(),
-                object.epoch().format("%Y-%m-%d %H:%M:%S").to_string(),
+                object.epoch().strftime("%Y-%m-%d %H:%M:%S").to_string(),
             ),
             (
                 t!("info-drag_term").into(),

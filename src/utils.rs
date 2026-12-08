@@ -1,5 +1,5 @@
-use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use hifitime::Epoch;
+use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use rayon::prelude::*;
 
 use std::f64::consts::{PI, TAU};
@@ -11,15 +11,16 @@ use crate::{coordinates::Lla, object::Object};
 pub const MIN_VISIBLE_ELEVATION: f64 = 10.0;
 
 /// Returns the Epoch for the given UTC timestamp.
-pub fn epoch_from_utc(time: &DateTime<Utc>) -> Epoch {
+pub fn epoch_from_utc(datetime: &Timestamp) -> Epoch {
+    let datetime = datetime.to_zoned(TimeZone::UTC).datetime();
     Epoch::from_gregorian_utc(
-        time.year(),
-        time.month() as u8,
-        time.day() as u8,
-        time.hour() as u8,
-        time.minute() as u8,
-        time.second() as u8,
-        time.nanosecond(),
+        datetime.year() as i32,
+        datetime.month() as u8,
+        datetime.day() as u8,
+        datetime.hour() as u8,
+        datetime.minute() as u8,
+        datetime.second() as u8,
+        datetime.subsec_nanosecond() as u32,
     )
 }
 
@@ -62,7 +63,7 @@ pub fn gmst_from_jd_tt(jd: f64) -> f64 {
 /// # Returns
 ///
 /// A tuple `(longitude, latitude)` in radians.
-pub fn subsolar_point(time: &DateTime<Utc>) -> (f64, f64) {
+pub fn subsolar_point(time: &Timestamp) -> (f64, f64) {
     let epoch = epoch_from_utc(time);
     let jd = epoch.to_jde_tt_days();
 
@@ -117,7 +118,7 @@ pub fn is_daylight(subsolar: (f64, f64), lon_deg: f64, lat_deg: f64) -> bool {
 ///
 /// A vector of `(longitude, latitude)` pairs in degrees, representing the
 /// terminator line.
-pub fn calculate_terminator(time: &DateTime<Utc>) -> Vec<(f64, f64)> {
+pub fn calculate_terminator(time: &Timestamp) -> Vec<(f64, f64)> {
     const LON_STEP: usize = 5;
 
     let (sub_lon, decl) = subsolar_point(time);
@@ -139,11 +140,13 @@ pub fn calculate_terminator(time: &DateTime<Utc>) -> Vec<(f64, f64)> {
 /// Calculates ground track points of the object.
 ///
 /// Returns a vector of `(longitude, latitude)` pairs.
-pub fn calculate_ground_track(object: &Object, time: &DateTime<Utc>) -> Vec<(f64, f64)> {
-    (1..object.orbital_period().num_minutes())
+pub fn calculate_ground_track(object: &Object, time: &Timestamp) -> Vec<(f64, f64)> {
+    (1..object.orbital_period().as_mins())
         .into_par_iter()
         .filter_map(|mins| {
-            let state = object.predict(&(*time + Duration::minutes(mins))).ok()?;
+            let state = object
+                .predict(&(*time + SignedDuration::from_mins(mins)))
+                .ok()?;
             Some((state.longitude(), state.latitude()))
         })
         .collect()
@@ -184,7 +187,7 @@ pub fn calculate_visibility_area(position: &Lla) -> Vec<(f64, f64)> {
 pub fn calculate_sky_track(
     object: &Object,
     ground_station: &Lla,
-    time: &DateTime<Utc>,
+    time: &Timestamp,
 ) -> Vec<(f64, f64)> {
     const WINDOW_MINUTES: i64 = 30;
     const STEP_MIN: usize = 1;
@@ -194,7 +197,9 @@ pub fn calculate_sky_track(
         .collect::<Vec<_>>()
         .into_par_iter()
         .filter_map(|mins| {
-            let state = object.predict(&(*time + Duration::minutes(mins))).ok()?;
+            let state = object
+                .predict(&(*time + SignedDuration::from_mins(mins)))
+                .ok()?;
             let (az, el) = state.position.az_el(ground_station);
             if el < MIN_VISIBLE_ELEVATION {
                 return None;
@@ -208,15 +213,15 @@ pub fn calculate_sky_track(
 pub fn calculate_pass_times(
     object: &Object,
     observer: &Lla,
-    start_time: &DateTime<Utc>,
-    end_time: &DateTime<Utc>,
-) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
+    start_time: &Timestamp,
+    end_time: &Timestamp,
+) -> Vec<(Timestamp, Timestamp)> {
     debug_assert!(start_time <= end_time);
 
-    const TIME_STEP: Duration = Duration::minutes(1);
+    const TIME_STEP: SignedDuration = SignedDuration::from_mins(1);
 
     let mut pass_segments = Vec::new();
-    let mut current_pass_start: Option<DateTime<Utc>> = None;
+    let mut current_pass_start: Option<Timestamp> = None;
 
     let mut time = *start_time;
     while time <= *end_time {
@@ -291,10 +296,14 @@ pub fn wrap_longitude_rad(lon: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::civil::DateTime;
 
-    fn at(y: i32, m: u32, d: u32, h: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(y, m, d, h, 0, 0).unwrap()
+    fn at(y: i16, m: i8, d: i8, h: i8) -> Timestamp {
+        DateTime::new(y, m, d, h, 0, 0, 0)
+            .unwrap()
+            .to_zoned(TimeZone::UTC)
+            .unwrap()
+            .timestamp()
     }
 
     #[test]

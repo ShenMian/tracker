@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::{config::SkyConfig, coordinates::Lla, object::Object};
 
@@ -37,37 +37,37 @@ impl SharedState {
 #[derive(Default)]
 pub struct TimeState {
     /// Time offset from the current UTC time for time simulation.
-    time_offset: Duration,
+    time_offset: SignedDuration,
 }
 
 impl TimeState {
     /// Returns the current simulation time.
-    pub fn time(&self) -> DateTime<Utc> {
-        Utc::now() + self.time_offset
+    pub fn time(&self) -> Timestamp {
+        Timestamp::now() + self.time_offset
     }
 
     /// Sets the current simulation time.
-    pub fn set_time(&mut self, time: DateTime<Utc>) {
-        self.time_offset = time - Utc::now();
+    pub fn set_time(&mut self, time: Timestamp) {
+        self.time_offset = time.duration_since(Timestamp::now());
     }
 
     /// Returns the time offset.
-    pub fn time_offset(&self) -> Duration {
+    pub fn time_offset(&self) -> SignedDuration {
         self.time_offset
     }
 
     /// Sets the time offset directly.
-    pub fn set_time_offset(&mut self, offset: Duration) {
+    pub fn set_time_offset(&mut self, offset: SignedDuration) {
         self.time_offset = offset;
     }
 
     /// Advances the simulation time.
-    pub fn advance_time(&mut self, delta: Duration) {
+    pub fn advance_time(&mut self, delta: SignedDuration) {
         self.time_offset += delta;
     }
 
     /// Rewinds the simulation time.
-    pub fn rewind_time(&mut self, delta: Duration) {
+    pub fn rewind_time(&mut self, delta: SignedDuration) {
         self.time_offset -= delta;
     }
 }

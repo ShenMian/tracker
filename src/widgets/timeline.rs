@@ -1,6 +1,6 @@
 use anyhow::Result;
-use chrono::{DateTime, Duration, Local, TimeZone, Timelike, Utc};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use ratatui::{
     prelude::*,
     widgets::{
@@ -26,9 +26,9 @@ pub struct TimelineState {
     /// Current mouse position within the widget's area.
     mouse_position: Option<Position>,
     /// The time step to advance or rewind when scrolling time.
-    time_delta: Duration,
+    time_delta: SignedDuration,
     /// Cached satellite pass segments for the selected object.
-    pass_times: Vec<(DateTime<Utc>, DateTime<Utc>)>,
+    pass_times: Vec<(Timestamp, Timestamp)>,
     /// The inner rendering area of the widget.
     inner_area: Rect,
 }
@@ -37,7 +37,7 @@ impl TimelineState {
     /// Creates a new `TimelineState` with the given configuration.
     pub fn with_config(config: TimelineConfig) -> Self {
         Self {
-            time_delta: Duration::minutes(config.time_delta_mins),
+            time_delta: SignedDuration::from_mins(config.time_delta_mins),
             ..Default::default()
         }
     }
@@ -51,7 +51,7 @@ impl TimelineState {
         };
 
         let current_time = shared.time.time();
-        let window_duration = Duration::hours(Timeline::WINDOW_HOURS as i64);
+        let window_duration = SignedDuration::from_hours(Timeline::WINDOW_HOURS as i64);
         self.pass_times = calculate_pass_times(
             object,
             &station.position,
@@ -60,7 +60,7 @@ impl TimelineState {
         );
     }
 
-    fn hovered_time(&self, current_time: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    fn hovered_time(&self, current_time: Timestamp) -> Option<Timestamp> {
         let mouse = self.mouse_position?;
         Some(canvas_x_to_time(
             area_to_canvas_x(self.inner_area, mouse),
@@ -90,17 +90,17 @@ impl Timeline<'_> {
                 format!(
                     "{} ({:+}m)",
                     current_time
-                        .with_timezone(&Local)
-                        .format("%Y-%m-%d %H:%M:%S"),
-                    self.shared.time.time_offset().num_minutes()
+                        .to_zoned(TimeZone::system())
+                        .strftime("%Y-%m-%d %H:%M:%S"),
+                    self.shared.time.time_offset().as_mins()
                 )
                 .white(),
             );
 
         if let Some(time) = self.state.hovered_time(current_time) {
             let label = time
-                .with_timezone(&Local)
-                .format("%Y-%m-%d %H:%M:%S")
+                .to_zoned(TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M:%S")
                 .to_string();
             block = block.title_bottom(Line::from(label).right_aligned());
         }
@@ -136,16 +136,17 @@ impl Timeline<'_> {
 
     fn draw_hour_marks(&self, ctx: &mut Context) {
         let current_time = self.shared.time.time();
-        let minutes = Duration::minutes(current_time.minute() as i64);
+        let minutes =
+            SignedDuration::from_mins(current_time.to_zoned(TimeZone::UTC).minute() as i64);
         for hour_offset in ((-Self::WINDOW_HOURS / 2.0) as i64..=(Self::WINDOW_HOURS / 2.0) as i64)
-            .map(Duration::hours)
+            .map(SignedDuration::from_hours)
         {
             let mark_time = current_time + hour_offset - minutes;
             let x = time_to_canvas_x(mark_time, current_time);
 
             ctx.draw(&canvas::Line::new(x, 0.5, x, 0.5, Color::White));
 
-            let hours = mark_time.with_timezone(&Local).hour() % 24;
+            let hours = mark_time.to_zoned(TimeZone::system()).hour() % 24;
             ctx.print(x, 0.0, format!("{hours:02}").fg(Color::DarkGray));
         }
     }
@@ -194,7 +195,7 @@ fn handle_update_event(states: &mut States) -> Result<()> {
 
 fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
     if let KeyCode::Char('r') = event.code {
-        states.shared.time.set_time_offset(chrono::Duration::zero())
+        states.shared.time.set_time_offset(SignedDuration::ZERO)
     }
 
     Ok(())
@@ -239,13 +240,13 @@ fn area_to_canvas_x(area: Rect, position: Position) -> f64 {
 }
 
 /// Converts a time to a canvas x-coordinate relative to a reference time.
-fn time_to_canvas_x<Tz: TimeZone>(time: DateTime<Tz>, reference: DateTime<Tz>) -> f64 {
-    let hours_offset = (time - reference).as_seconds_f64() / SECS_PER_HOUR;
+fn time_to_canvas_x(time: Timestamp, reference: Timestamp) -> f64 {
+    let hours_offset = time.duration_since(reference).as_secs_f64() / SECS_PER_HOUR;
     Timeline::WINDOW_HOURS / 2.0 + hours_offset
 }
 
 /// Converts a canvas x-coordinate to a time relative to a reference time.
-fn canvas_x_to_time<Tz: TimeZone>(x: f64, reference: DateTime<Tz>) -> DateTime<Tz> {
+fn canvas_x_to_time(x: f64, reference: Timestamp) -> Timestamp {
     let hours_offset = x - Timeline::WINDOW_HOURS / 2.0;
-    reference + Duration::seconds((hours_offset * SECS_PER_HOUR).round() as i64)
+    reference + SignedDuration::from_secs((hours_offset * SECS_PER_HOUR).round() as i64)
 }

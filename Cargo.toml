@@ -20,7 +20,7 @@ unicode-width = "0.2"
 # Utilities
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-chrono = "0.4"
+jiff = "0.2"
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 serde_json = "1"
