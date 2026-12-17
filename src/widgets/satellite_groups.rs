@@ -92,11 +92,10 @@ impl SatelliteGroupsState {
             let entry = &mut self.list_entries[result.index];
             entry.abort_handle = None;
             if let Some(elements) = result.elements {
-                new_objects.extend(
+                new_objects.par_extend(
                     elements
                         .into_par_iter()
-                        .filter_map(|elements| Object::from_elements(elements).ok())
-                        .collect::<Vec<_>>(),
+                        .filter_map(|elements| Object::from_elements(elements).ok()),
                 );
             } else {
                 entry.selected = false;
