@@ -77,3 +77,47 @@ pub struct Station {
     pub name: String,
     pub position: Lla,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{GroundStationConfig, SkyConfig};
+
+    #[test]
+    fn time_state_tracks_and_mutates_offset() {
+        let mut time = TimeState::default();
+        assert_eq!(time.time_offset(), SignedDuration::ZERO);
+
+        time.advance_time(SignedDuration::from_hours(2));
+        assert_eq!(time.time_offset(), SignedDuration::from_hours(2));
+
+        time.rewind_time(SignedDuration::from_mins(30));
+        assert_eq!(time.time_offset(), SignedDuration::from_mins(90));
+
+        time.set_time_offset(SignedDuration::from_mins(-15));
+        assert_eq!(time.time_offset(), SignedDuration::from_mins(-15));
+    }
+
+    #[test]
+    fn with_config_uses_configured_ground_station() {
+        let position = Lla::new(35.0, 139.0, 0.0);
+        let shared = SharedState::with_config(SkyConfig {
+            ground_station: Some(GroundStationConfig {
+                name: Some("Tokyo".to_owned()),
+                position: position.clone(),
+            }),
+        });
+
+        let station = shared
+            .ground_station
+            .expect("ground station should be configured");
+        assert_eq!(station.name, "Tokyo");
+        assert_eq!(station.position, position);
+    }
+
+    #[test]
+    fn with_config_without_ground_station_leaves_it_unset() {
+        let shared = SharedState::with_config(SkyConfig::default());
+        assert!(shared.ground_station.is_none());
+    }
+}

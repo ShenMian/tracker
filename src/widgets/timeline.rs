@@ -251,3 +251,35 @@ fn canvas_x_to_time(x: f64, reference: Timestamp) -> Timestamp {
     let hours_offset = x - Timeline::WINDOW_HOURS / 2.0;
     reference + SignedDuration::from_secs((hours_offset * SECS_PER_HOUR).round() as i64)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil::DateTime;
+
+    fn at(y: i16, m: i8, d: i8, h: i8) -> Timestamp {
+        DateTime::new(y, m, d, h, 0, 0, 0)
+            .unwrap()
+            .to_zoned_datetime(TimeZone::UTC)
+            .unwrap()
+            .timestamp()
+    }
+
+    #[test]
+    fn current_time_maps_to_the_center_of_the_window() {
+        let reference = at(2026, 6, 21, 12);
+        let x = time_to_canvas_x(reference, reference);
+        assert!((x - Timeline::WINDOW_HOURS / 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn area_x_maps_cells_across_the_window() {
+        let area = Rect::new(0, 0, 80, 10);
+        let left = area_to_canvas_x(area, Position::new(0, 0));
+        let right = area_to_canvas_x(area, Position::new(79, 0));
+
+        assert!((left - 0.5 / 80.0 * Timeline::WINDOW_HOURS).abs() < 1e-12);
+        assert!((right - 79.5 / 80.0 * Timeline::WINDOW_HOURS).abs() < 1e-12);
+        assert!(left < right);
+    }
+}

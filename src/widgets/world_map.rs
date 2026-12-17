@@ -509,3 +509,33 @@ fn area_to_lon_lat(x: u16, y: u16, area: Rect) -> (f64, f64) {
     let lat = 90.0 - normalized_y * 180.0;
     (lon, lat)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_braille_detects_single_braille_characters() {
+        assert!(is_braille("⠋"));
+        assert!(is_braille("\u{2800}"));
+        assert!(is_braille("\u{28ff}"));
+        assert!(!is_braille("a"));
+        assert!(!is_braille(""));
+    }
+
+    #[test]
+    fn scrolling_the_map_wraps_longitude_offset() {
+        let mut state = WorldMapState::with_config(WorldMapConfig::default());
+
+        state.scroll_map_right();
+        assert!((state.lon_offset - 10.0).abs() < 1e-12);
+        state.scroll_map_left();
+        assert!(state.lon_offset.abs() < 1e-12);
+        state.scroll_map_left();
+        assert!((state.lon_offset + 10.0).abs() < 1e-12);
+
+        state.lon_offset = 175.0;
+        state.scroll_map_right();
+        assert!((state.lon_offset + 175.0).abs() < 1e-12);
+    }
+}
