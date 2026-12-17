@@ -20,7 +20,7 @@ unicode-width = "0.2"
 # Utilities
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-jiff = "0.2"
+jiff = "1"
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 serde_json = "1"
@@ -29,7 +29,7 @@ rust-i18n = "4"
 rayon = "1"
 
 # Async
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync", "time"] }
 futures = "0.3"
 reqwest = { version = "0.13", default-features = false, features = [
     "http2",
@@ -37,4 +37,4 @@ reqwest = { version = "0.13", default-features = false, features = [
     "json",
     "native-tls",
 ] }
-thiserror = "2.0.21"
+thiserror = "2"

@@ -90,7 +90,7 @@ impl Timeline<'_> {
                 format!(
                     "{} ({:+}m)",
                     current_time
-                        .to_zoned(TimeZone::system())
+                        .to_zoned_datetime(TimeZone::system())
                         .strftime("%Y-%m-%d %H:%M:%S"),
                     self.shared.time.time_offset().as_mins()
                 )
@@ -99,7 +99,7 @@ impl Timeline<'_> {
 
         if let Some(time) = self.state.hovered_time(current_time) {
             let label = time
-                .to_zoned(TimeZone::system())
+                .to_zoned_datetime(TimeZone::system())
                 .strftime("%Y-%m-%d %H:%M:%S")
                 .to_string();
             block = block.title_bottom(Line::from(label).right_aligned());
@@ -136,8 +136,9 @@ impl Timeline<'_> {
 
     fn draw_hour_marks(&self, ctx: &mut Context) {
         let current_time = self.shared.time.time();
-        let minutes =
-            SignedDuration::from_mins(current_time.to_zoned(TimeZone::UTC).minute() as i64);
+        let minutes = SignedDuration::from_mins(
+            current_time.to_zoned_datetime(TimeZone::UTC).minute() as i64,
+        );
         for hour_offset in ((-Self::WINDOW_HOURS / 2.0) as i64..=(Self::WINDOW_HOURS / 2.0) as i64)
             .map(SignedDuration::from_hours)
         {
@@ -146,7 +147,7 @@ impl Timeline<'_> {
 
             ctx.draw(&canvas::Line::new(x, 0.5, x, 0.5, Color::White));
 
-            let hours = mark_time.to_zoned(TimeZone::system()).hour() % 24;
+            let hours = mark_time.to_zoned_datetime(TimeZone::system()).hour() % 24;
             ctx.print(x, 0.0, format!("{hours:02}").fg(Color::DarkGray));
         }
     }

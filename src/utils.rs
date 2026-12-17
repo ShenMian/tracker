@@ -12,7 +12,7 @@ pub const MIN_VISIBLE_ELEVATION: f64 = 10.0;
 
 /// Returns the Epoch for the given UTC timestamp.
 pub fn epoch_from_utc(datetime: &Timestamp) -> Epoch {
-    let datetime = datetime.to_zoned(TimeZone::UTC).datetime();
+    let datetime = datetime.to_zoned_datetime(TimeZone::UTC).datetime();
     Epoch::from_gregorian_utc(
         datetime.year() as i32,
         datetime.month() as u8,
@@ -301,7 +301,7 @@ mod tests {
     fn at(y: i16, m: i8, d: i8, h: i8) -> Timestamp {
         DateTime::new(y, m, d, h, 0, 0, 0)
             .unwrap()
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .unwrap()
             .timestamp()
     }
