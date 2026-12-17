@@ -2,6 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKin
 use ratatui::{
     prelude::*,
     style::Styled,
+    text::Line,
     widgets::{
         Block,
         canvas::{self, Canvas, Context, Map, MapResolution},
@@ -248,7 +249,8 @@ impl WorldMap<'_> {
     /// directly overhead, i.e. the centre of the day side.
     fn draw_subsolar_point(&self, ctx: &mut Context) {
         let (sub_lon, sub_lat) = subsolar_point(&self.shared.time.time());
-        ctx.print(
+        self.draw_label(
+            ctx,
             sub_lon.to_degrees(),
             sub_lat.to_degrees(),
             Self::SUBSOLAR_SYMBOL.yellow().bold(),
@@ -274,7 +276,7 @@ impl WorldMap<'_> {
             })
             .collect::<Vec<_>>()
         {
-            ctx.print(state.longitude(), state.latitude(), text);
+            self.draw_label(ctx, state.longitude(), state.latitude(), text);
         }
     }
 
@@ -295,7 +297,7 @@ impl WorldMap<'_> {
             let Ok(object_state) = selected.predict(&self.shared.time.time()) else {
                 return;
             };
-            ctx.print(object_state.longitude(), object_state.latitude(), text);
+            self.draw_label(ctx, object_state.longitude(), object_state.latitude(), text);
         } else if let Some(hovered) = &self.shared.hovered_object {
             // Highlight the hovered object
             let object_name = hovered.name().unwrap_or(Self::UNKNOWN_NAME);
@@ -305,7 +307,7 @@ impl WorldMap<'_> {
             let Ok(object_state) = hovered.predict(&self.shared.time.time()) else {
                 return;
             };
-            ctx.print(object_state.longitude(), object_state.latitude(), text);
+            self.draw_label(ctx, object_state.longitude(), object_state.latitude(), text);
         }
     }
 
@@ -325,7 +327,8 @@ impl WorldMap<'_> {
         let Some(ground_station) = &self.shared.ground_station else {
             return;
         };
-        ctx.print(
+        self.draw_label(
+            ctx,
             ground_station.position.lon,
             ground_station.position.lat,
             "*".light_cyan().bold() + format!(" {}", ground_station.name).light_cyan(),
@@ -350,6 +353,10 @@ impl WorldMap<'_> {
             return;
         }
         ctx.draw(&canvas::Line::new(x1, y1, x2, y2, color));
+    }
+
+    fn draw_label<'a>(&self, ctx: &mut Context<'a>, x: f64, y: f64, line: impl Into<Line<'a>>) {
+        crate::widgets::print_label(ctx, self.state.inner_area, x, y, line);
     }
 }
 
