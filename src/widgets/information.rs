@@ -11,7 +11,7 @@ use ratatui::{
     },
 };
 use rust_i18n::t;
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::{
     app::States,
@@ -269,17 +269,64 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
 /// necessary.
 fn truncate<'a>(str: &'a str, max_width: usize) -> Cow<'a, str> {
     const ELLIPSIS: &str = "…";
-    debug_assert!(max_width >= ELLIPSIS.width());
-    if str.width() < max_width {
-        Cow::Borrowed(str)
-    } else if max_width == ELLIPSIS.width() {
-        Cow::Borrowed(ELLIPSIS)
-    } else {
-        let end = str
-            .char_indices()
-            .map(|(i, _)| i)
-            .nth(max_width.saturating_sub(ELLIPSIS.width()))
-            .unwrap_or(str.len());
-        Cow::Owned(format!("{}{}", &str[..end], ELLIPSIS))
+    if max_width == 0 {
+        return Cow::Borrowed("");
+    }
+    if str.width() <= max_width {
+        return Cow::Borrowed(str);
+    }
+    if max_width == ELLIPSIS.width() {
+        return Cow::Borrowed(ELLIPSIS);
+    }
+
+    let budget = max_width - ELLIPSIS.width();
+    let mut width = 0;
+    let mut end = 0;
+    for (index, ch) in str.char_indices() {
+        let char_width = ch.width().unwrap_or(0);
+        if width + char_width > budget {
+            break;
+        }
+        width += char_width;
+        end = index + ch.len_utf8();
+    }
+    Cow::Owned(format!("{}{ELLIPSIS}", &str[..end]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truncate_borrows_strings_that_fit() {
+        assert!(matches!(truncate("hello", 5), Cow::Borrowed(_)));
+        assert_eq!(truncate("hello", 5), "hello");
+        assert!(matches!(truncate("hello", 10), Cow::Borrowed(_)));
+        assert_eq!(truncate("", 3), "");
+    }
+
+    #[test]
+    fn truncate_adds_ellipsis_when_too_long() {
+        let truncated = truncate("hello world", 8);
+        assert_eq!(truncated, "hello w…");
+        assert_eq!(truncated.width(), 8);
+    }
+
+    #[test]
+    fn truncate_handles_narrow_widths() {
+        assert_eq!(truncate("abc", 0), "");
+        assert_eq!(truncate("abc", 1), "…");
+        assert_eq!(truncate("abc", 2), "a…");
+    }
+
+    #[test]
+    fn truncate_respects_display_width_of_wide_characters() {
+        let truncated = truncate("中文测试", 5);
+        assert_eq!(truncated, "中文…");
+        assert_eq!(truncated.width(), 5);
+
+        let truncated = truncate("中文测试", 4);
+        assert_eq!(truncated, "中…");
+        assert!(truncated.width() <= 4);
     }
 }
