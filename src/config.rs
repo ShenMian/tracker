@@ -7,7 +7,7 @@ use thiserror::Error;
 use crate::coordinates::Lla;
 
 /// Configuration for the application.
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub world_map: WorldMapConfig,
@@ -28,7 +28,7 @@ impl Config {
 }
 
 /// Configuration for the world map widget.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldMapConfig {
     pub follow_object: bool,
@@ -52,7 +52,7 @@ impl WorldMapConfig {
         if !(0.0..=1.0).contains(&self.follow_smoothing) {
             return Err(ConfigError::InvalidFollowSmoothing(self.follow_smoothing));
         }
-        if self.lon_delta_deg <= 0.0 {
+        if !self.lon_delta_deg.is_finite() || self.lon_delta_deg <= 0.0 {
             return Err(ConfigError::InvalidLongitudeDelta(self.lon_delta_deg));
         }
         Ok(())
@@ -79,14 +79,14 @@ impl Default for WorldMapConfig {
 }
 
 /// Configuration for satellite groups widget.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SatelliteGroupsConfig {
     pub cache_lifetime_mins: u64,
     pub groups: Vec<GroupConfig>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GroupConfig {
     pub label: String,
@@ -196,7 +196,7 @@ impl Default for SatelliteGroupsConfig {
 }
 
 /// Configuration for the sky widget.
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SkyConfig {
     pub ground_station: Option<GroundStationConfig>,
@@ -211,7 +211,7 @@ impl SkyConfig {
     }
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GroundStationConfig {
     pub name: Option<String>,
@@ -226,7 +226,7 @@ impl GroundStationConfig {
         if !(-180.0..=180.0).contains(&self.position.lon) {
             return Err(ConfigError::InvalidLongitude(self.position.lon));
         }
-        if self.position.alt < 0.0 {
+        if !self.position.alt.is_finite() || self.position.alt < 0.0 {
             return Err(ConfigError::InvalidAltitude(self.position.alt));
         }
 
@@ -235,7 +235,7 @@ impl GroundStationConfig {
 }
 
 /// Configuration for the timeline widget.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TimelineConfig {
     pub time_delta_mins: i64,
@@ -257,7 +257,7 @@ impl Default for TimelineConfig {
 }
 
 /// Configuration for the event loop rates.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PerformanceConfig {
     /// Frames drawn per second.
@@ -309,7 +309,155 @@ pub enum ConfigError {
     InvalidUpdateRate(f64),
 }
 
-#[test]
-fn default_config_is_valid() {
-    assert_eq!(Config::default().validate(), Ok(()));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config_is_valid() {
+        assert_eq!(Config::default().validate(), Ok(()));
+    }
+
+    #[test]
+    fn documented_default_config_matches_code() {
+        let markdown = include_str!("../docs/configuration.md");
+        let block = markdown
+            .split_once("```toml")
+            .and_then(|(_, rest)| rest.split_once("```"))
+            .map(|(block, _)| block)
+            .expect("configuration docs should contain a toml block");
+        let documented: Config = toml::from_str(block).expect("documented config should parse");
+        assert_eq!(documented, Config::default());
+    }
+
+    #[test]
+    fn world_map_validation_rejects_out_of_range_values() {
+        let mut config = Config::default();
+        config.world_map.follow_smoothing = -0.1;
+        assert_eq!(
+            config.validate(),
+            Err(ConfigError::InvalidFollowSmoothing(-0.1))
+        );
+
+        let mut config = Config::default();
+        config.world_map.follow_smoothing = 1.1;
+        assert_eq!(
+            config.validate(),
+            Err(ConfigError::InvalidFollowSmoothing(1.1))
+        );
+
+        let mut config = Config::default();
+        config.world_map.follow_smoothing = f64::NAN;
+        assert!(matches!(
+            config.validate(),
+            Err(ConfigError::InvalidFollowSmoothing(value)) if value.is_nan()
+        ));
+
+        let mut config = Config::default();
+        config.world_map.lon_delta_deg = 0.0;
+        assert_eq!(
+            config.validate(),
+            Err(ConfigError::InvalidLongitudeDelta(0.0))
+        );
+
+        let mut config = Config::default();
+        config.world_map.lon_delta_deg = f64::INFINITY;
+        assert_eq!(
+            config.validate(),
+            Err(ConfigError::InvalidLongitudeDelta(f64::INFINITY))
+        );
+
+        let mut config = Config::default();
+        config.world_map.lon_delta_deg = f64::NAN;
+        assert!(matches!(
+            config.validate(),
+            Err(ConfigError::InvalidLongitudeDelta(value)) if value.is_nan()
+        ));
+    }
+
+    #[test]
+    fn ground_station_validation_rejects_invalid_coordinates() {
+        let cases = [
+            (
+                Lla {
+                    lat: 91.0,
+                    lon: 0.0,
+                    alt: 0.0,
+                },
+                ConfigError::InvalidLatitude(91.0),
+            ),
+            (
+                Lla {
+                    lat: 0.0,
+                    lon: 181.0,
+                    alt: 0.0,
+                },
+                ConfigError::InvalidLongitude(181.0),
+            ),
+            (
+                Lla {
+                    lat: 0.0,
+                    lon: 0.0,
+                    alt: -0.1,
+                },
+                ConfigError::InvalidAltitude(-0.1),
+            ),
+        ];
+
+        for (position, expected) in cases {
+            let mut config = Config::default();
+            config.sky.ground_station = Some(GroundStationConfig {
+                name: None,
+                position,
+            });
+            assert_eq!(config.validate(), Err(expected));
+        }
+
+        let mut config = Config::default();
+        config.sky.ground_station = Some(GroundStationConfig {
+            name: None,
+            position: Lla {
+                lat: 0.0,
+                lon: 0.0,
+                alt: f64::NAN,
+            },
+        });
+        assert!(matches!(
+            config.validate(),
+            Err(ConfigError::InvalidAltitude(value)) if value.is_nan()
+        ));
+
+        let mut config = Config::default();
+        config.sky.ground_station = Some(GroundStationConfig {
+            name: None,
+            position: Lla {
+                lat: -90.0,
+                lon: -180.0,
+                alt: 0.0,
+            },
+        });
+        assert_eq!(config.validate(), Ok(()));
+    }
+
+    #[test]
+    fn timeline_and_performance_validation_reject_non_positive_values() {
+        let mut config = Config::default();
+        config.timeline.time_delta_mins = 0;
+        assert_eq!(config.validate(), Err(ConfigError::InvalidTimeDelta(0)));
+
+        let mut config = Config::default();
+        config.performance.render_rate = 0.0;
+        assert_eq!(config.validate(), Err(ConfigError::InvalidRenderRate(0.0)));
+
+        let mut config = Config::default();
+        config.performance.render_rate = f64::INFINITY;
+        assert_eq!(
+            config.validate(),
+            Err(ConfigError::InvalidRenderRate(f64::INFINITY))
+        );
+
+        let mut config = Config::default();
+        config.performance.update_rate = -1.0;
+        assert_eq!(config.validate(), Err(ConfigError::InvalidUpdateRate(-1.0)));
+    }
 }
