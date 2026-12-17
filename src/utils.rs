@@ -28,12 +28,12 @@ pub fn epoch_from_utc(datetime: &Timestamp) -> Epoch {
 ///
 /// # Arguments
 ///
-/// * `jd` - The Julian days in TT time scale
+/// * `jd` - The Julian days in UTC, used as an approximation to UT1.
 ///
 /// # Returns
 ///
 /// The GMST in radians, normalized to [0, 2π].
-pub fn gmst_from_jd_tt(jd: f64) -> f64 {
+pub fn gmst_from_jd_utc(jd: f64) -> f64 {
     const J2000_EPOCH: f64 = 2451545.0; // Julian Date for J2000.0 epoch
     const JULIAN_CENTURY: f64 = 36525.0; // Days in a Julian century
 
@@ -65,19 +65,30 @@ pub fn gmst_from_jd_tt(jd: f64) -> f64 {
 /// A tuple `(longitude, latitude)` in radians.
 pub fn subsolar_point(time: &Timestamp) -> (f64, f64) {
     let epoch = epoch_from_utc(time);
-    let jd = epoch.to_jde_tt_days();
+    let jd_tt = epoch.to_jde_tt_days();
+    let jd_utc = epoch.to_jde_utc_days();
 
-    let n = jd - 2451545.0;
-    let mean_long = (280.46 + 0.9856474 * n).rem_euclid(360.0).to_radians();
-    let mean_anom = (357.528 + 0.9856003 * n).to_radians();
-    let eclip_long = mean_long
-        + 1.915_f64.to_radians() * mean_anom.sin()
-        + 0.02_f64.to_radians() * (2.0 * mean_anom).sin();
-    let obliq = 23.439_f64.to_radians();
-    let decl = (obliq.sin() * eclip_long.sin()).asin();
-    let gmst = gmst_from_jd_tt(jd);
-    let lon = wrap_longitude_rad(mean_long - gmst);
-    (lon, decl)
+    let t = (jd_tt - 2451545.0) / 36525.0;
+    let mean_longitude = (280.46646 + t * (36000.76983 + t * 0.0003032)).rem_euclid(360.0);
+    let mean_anomaly = (357.52911 + t * (35999.05029 - 0.0001537 * t)).to_radians();
+    let equation_of_center = mean_anomaly.sin() * (1.914602 - t * (0.004817 + 0.000014 * t))
+        + (2.0 * mean_anomaly).sin() * (0.019993 - 0.000101 * t)
+        + (3.0 * mean_anomaly).sin() * 0.000289;
+    let true_longitude = mean_longitude + equation_of_center;
+
+    let omega = (125.04 - 1934.136 * t).to_radians();
+    let apparent_longitude = (true_longitude - 0.00569 - 0.00478 * omega.sin()).to_radians();
+    let mean_obliquity =
+        23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0;
+    let obliquity = (mean_obliquity + 0.00256 * omega.cos()).to_radians();
+
+    let sin_apparent_longitude = apparent_longitude.sin();
+    let declination = (obliquity.sin() * sin_apparent_longitude).asin();
+    let right_ascension =
+        (obliquity.cos() * sin_apparent_longitude).atan2(apparent_longitude.cos());
+    let gmst = gmst_from_jd_utc(jd_utc);
+
+    (wrap_longitude_rad(right_ascension - gmst), declination)
 }
 
 /// Returns the cosine of the solar zenith angle at a point on the Earth.
@@ -296,6 +307,7 @@ pub fn wrap_longitude_rad(lon: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::object::tests::iss;
     use jiff::civil::DateTime;
 
     fn at(y: i16, m: i8, d: i8, h: i8) -> Timestamp {
@@ -369,5 +381,137 @@ mod tests {
 
         assert!(june > 23.0, "June solstice declination {june}");
         assert!(december < -23.0, "December solstice declination {december}");
+    }
+
+    #[test]
+    fn gmst_matches_skyfield_reference_values() {
+        // Generated with Skyfield 1.55 (built-in IERS Earth rotation tables)
+        // at the corresponding UTC instants; Skyfield uses UT1, so allow the
+        // sub-0.004° difference caused by approximating UT1 with UTC.
+        for (jd_utc, expected_deg) in [(2459022.0, 90.1449509), (2459042.5, 290.3507981)] {
+            let actual = gmst_from_jd_utc(jd_utc).to_degrees();
+            let diff = ((actual - expected_deg + 180.0).rem_euclid(360.0) - 180.0).abs();
+            assert!(
+                diff < 0.01,
+                "GMST at JD {jd_utc} = {actual}°, expected {expected_deg}°"
+            );
+        }
+    }
+
+    #[test]
+    fn subsolar_point_matches_jpl_ephemeris_reference_values() {
+        // Generated with Skyfield 1.55 and JPL DE421; Skyfield reports
+        // longitudes in [0, 360), so they are wrapped to [-180, 180).
+        let cases = [
+            ((2020, 6, 21, 12), 23.43529812, 0.47813347),
+            ((2020, 7, 12, 0), 21.93001780, -178.58694884),
+            ((2026, 6, 21, 12), 23.43785115, 0.45413970),
+        ];
+
+        for ((year, month, day, hour), expected_lat, expected_lon) in cases {
+            let (lon, lat) = subsolar_point(&at(year, month, day, hour));
+            let lat = lat.to_degrees();
+            let lon = lon.to_degrees();
+            assert!(
+                (lat - expected_lat).abs() < 0.02,
+                "{year}-{month}-{day} {hour}h: latitude {lat}°, expected {expected_lat}°"
+            );
+            let lon_diff = ((lon - expected_lon + 180.0).rem_euclid(360.0) - 180.0).abs();
+            assert!(
+                lon_diff < 0.02,
+                "{year}-{month}-{day} {hour}h: longitude {lon}°, expected {expected_lon}°"
+            );
+        }
+    }
+
+    #[test]
+    fn longitude_wrapping_normalizes_angles() {
+        let degree_cases = [
+            (0.0, 0.0),
+            (179.9, 179.9),
+            (-179.9, -179.9),
+            (180.0, -180.0),
+            (-180.0, -180.0),
+            (181.0, -179.0),
+            (-181.0, 179.0),
+            (540.0, -180.0),
+        ];
+        for (input, expected) in degree_cases {
+            let wrapped = wrap_longitude_deg(input);
+            assert!(
+                (wrapped - expected).abs() < 1e-9,
+                "wrap_longitude_deg({input}) = {wrapped}, expected {expected}"
+            );
+        }
+
+        let radian_cases = [
+            (0.0, 0.0),
+            (PI / 2.0, PI / 2.0),
+            (-PI / 2.0, -PI / 2.0),
+            (PI, -PI),
+            (3.0 * PI / 2.0, -PI / 2.0),
+            (-3.0 * PI / 2.0, PI / 2.0),
+        ];
+        for (input, expected) in radian_cases {
+            let wrapped = wrap_longitude_rad(input);
+            assert!(
+                (wrapped - expected).abs() < 1e-12,
+                "wrap_longitude_rad({input}) = {wrapped}, expected {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn terminator_points_lie_on_the_day_night_boundary() {
+        // The terminator is defined by solar zenith angle = 90°. The subsolar
+        // model itself is independently checked against JPL DE421 above; this
+        // checks the terminator formula against the solar_zenith_cos
+        // dot-product.
+        let time = at(2026, 6, 21, 12);
+        let subsolar = subsolar_point(&time);
+        let points = calculate_terminator(&time);
+
+        assert_eq!(points.len(), 73);
+        for (lon, lat) in points {
+            assert!((-180.0..=180.0).contains(&lon));
+            assert!((-90.0..=90.0).contains(&lat));
+            let cos_zenith = solar_zenith_cos(subsolar, lon, lat);
+            assert!(
+                cos_zenith.abs() < 1e-9,
+                "terminator point ({lon}, {lat}) has cos(zenith) = {cos_zenith}"
+            );
+        }
+    }
+
+    #[test]
+    fn pass_times_match_skyfield_reference() {
+        // Skyfield 1.55 + sgp4 2.27 for the ISS TLE above and an observer at
+        // 0°N, 0°E, 0 m: one pass over 12 hours, with the 10° elevation
+        // threshold crossed continuously at +35885.942 s (rising) and
+        // +36285.097 s (setting), corresponding to 1-minute samples 599..=604.
+        let iss = iss();
+        let observer = Lla::new(0.0, 0.0, 0.0);
+        let start = iss.epoch();
+        let end = start + SignedDuration::from_hours(12);
+        let passes = calculate_pass_times(&iss, &observer, &start, &end);
+
+        assert_eq!(passes.len(), 1, "unexpected passes: {passes:?}");
+        let start_offset = passes[0].0.duration_since(start).as_secs_f64();
+        let end_offset = passes[0].1.duration_since(start).as_secs_f64();
+        assert!((start_offset - 599.0 * 60.0).abs() < 1e-6);
+        assert!((end_offset - 604.0 * 60.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn az_el_matches_skyfield_reference() {
+        // Skyfield 1.55 for the same TLE and observer at +600 minutes:
+        // azimuth 309.8460859819°, altitude 30.9521700685° (unrefracted).
+        let iss = iss();
+        let observer = Lla::new(0.0, 0.0, 0.0);
+        let time = iss.epoch() + SignedDuration::from_mins(600);
+        let state = iss.predict(&time).unwrap();
+        let (az, el) = state.position.az_el(&observer);
+        assert!((az - 309.8460859819).abs() < 0.02, "az {az}");
+        assert!((el - 30.9521700685).abs() < 0.02, "el {el}");
     }
 }
