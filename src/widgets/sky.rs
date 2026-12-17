@@ -13,6 +13,7 @@ use crate::{
     app::States,
     coordinates::Lla,
     event::Event,
+    object::Object,
     shared_state::SharedState,
     utils::*,
     widgets::{centered_paragraph, window_to_area},
@@ -61,19 +62,19 @@ impl Widget for Sky<'_> {
             return;
         }
 
-        if self.shared.ground_station.is_none() {
+        let Some(station) = &self.shared.ground_station else {
             centered_paragraph(t!("sky-no_ground_station").dark_gray())
                 .render(self.state.inner_area, buf);
             return;
-        }
+        };
 
-        if self.shared.selected_object.is_none() {
+        let Some(object) = &self.shared.selected_object else {
             centered_paragraph(t!("no_object_selected").dark_gray())
                 .render(self.state.inner_area, buf);
             return;
-        }
+        };
 
-        self.render_graph(buf);
+        self.render_graph(buf, &station.position, object);
     }
 }
 
@@ -87,14 +88,14 @@ impl Sky<'_> {
         block
     }
 
-    fn render_graph(&self, buf: &mut Buffer) {
+    fn render_graph(&self, buf: &mut Buffer, station_position: &Lla, object: &Object) {
         Canvas::default()
             .x_bounds([-1.0, 1.0])
             .y_bounds([-1.0, 1.0])
             .paint(|ctx| {
                 Self::draw_grid(ctx);
                 ctx.layer();
-                self.draw_sky_track(ctx, &self.shared.ground_station.as_ref().unwrap().position);
+                self.draw_sky_track(ctx, station_position, object);
             })
             .render(self.state.canvas_area, buf);
     }
@@ -112,12 +113,9 @@ impl Sky<'_> {
     }
 
     /// Draw the sky track on the polar plot.
-    fn draw_sky_track(&self, ctx: &mut Context, station_position: &Lla) {
+    fn draw_sky_track(&self, ctx: &mut Context, station_position: &Lla, object: &Object) {
         const UNKNOWN_NAME: &str = "UNK";
 
-        let Some(object) = &self.shared.selected_object else {
-            return;
-        };
         let time = self.shared.time.time();
 
         let points = calculate_sky_track(object, station_position, &time);
