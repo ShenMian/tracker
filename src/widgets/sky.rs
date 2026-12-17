@@ -182,7 +182,7 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let local_y = (local_mouse.y as f64 + 0.5) / (canvas_area.height) as f64;
     let canvas_x = local_x * 2.0 - 1.0;
     let canvas_y = 1.0 - (local_y * 2.0);
-    if (canvas_x.powi(2) + canvas_y.powi(2)).sqrt() > 1.0 {
+    if canvas_x.hypot(canvas_y) > 1.0 {
         states.tab_state.sky.mouse_position = None;
         return;
     }

@@ -24,7 +24,7 @@ impl Ecef {
         let longitude = self.y.atan2(self.x);
 
         // Calculate latitude
-        let p = (self.x.powi(2) + self.y.powi(2)).sqrt();
+        let p = self.x.hypot(self.y);
         let theta = (self.z * A).atan2(p * B);
         let (sin_theta, cos_theta) = theta.sin_cos();
         let latitude = (self.z + EP2 * B * sin_theta.powi(3)).atan2(p - E2 * A * cos_theta.powi(3));

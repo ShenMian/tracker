@@ -37,10 +37,8 @@ impl Lla {
         let lon = self.lon.to_radians();
         let alt = self.alt;
 
-        let sin_lat = lat.sin();
-        let cos_lat = lat.cos();
-        let cos_lon = lon.cos();
-        let sin_lon = lon.sin();
+        let (sin_lat, cos_lat) = lat.sin_cos();
+        let (sin_lon, cos_lon) = lon.sin_cos();
 
         let n = A / (1.0 - E2 * sin_lat.powi(2)).sqrt();
         let x = (n + alt) * cos_lat * cos_lon;
@@ -65,10 +63,8 @@ impl Lla {
         // Convert delta vector to local ENU coordinates at observer
         let lat0 = observer.lat.to_radians();
         let lon0 = observer.lon.to_radians();
-        let sin_lat0 = lat0.sin();
-        let cos_lat0 = lat0.cos();
-        let sin_lon0 = lon0.sin();
-        let cos_lon0 = lon0.cos();
+        let (sin_lat0, cos_lat0) = lat0.sin_cos();
+        let (sin_lon0, cos_lon0) = lon0.sin_cos();
 
         // <https://en.wikipedia.org/wiki/Geographic_coordinate_conversion#From_ECEF_to_ENU>
         let east = -sin_lon0 * dx + cos_lon0 * dy;
@@ -80,7 +76,7 @@ impl Lla {
         let az_deg = az_rad.to_degrees().rem_euclid(360.0);
 
         // Elevation: angle between local horizontal plane and line-of-sight
-        let horizontal_dist = (east.powi(2) + north.powi(2)).sqrt();
+        let horizontal_dist = east.hypot(north);
         let el_rad = up.atan2(horizontal_dist);
         let el_deg = el_rad.to_degrees();
 

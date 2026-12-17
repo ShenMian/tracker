@@ -109,7 +109,9 @@ pub fn solar_zenith_cos(subsolar: (f64, f64), lon_deg: f64, lat_deg: f64) -> f64
     let (sub_lon, sub_lat) = subsolar;
     let lat = lat_deg.to_radians();
     let dlon = lon_deg.to_radians() - sub_lon;
-    lat.sin() * sub_lat.sin() + lat.cos() * sub_lat.cos() * dlon.cos()
+    let (sin_lat, cos_lat) = lat.sin_cos();
+    let (sin_sub_lat, cos_sub_lat) = sub_lat.sin_cos();
+    sin_lat * sin_sub_lat + cos_lat * cos_sub_lat * dlon.cos()
 }
 
 /// Returns whether the sun is above the horizon at the given point.
@@ -284,12 +286,13 @@ pub fn canvas_to_az_el(x: f64, y: f64) -> (f64, f64) {
 
 /// Converts polar coordinates to Cartesian coordinates.
 fn polar_to_cartesian(r: f64, theta: f64) -> (f64, f64) {
-    (r * theta.cos(), r * theta.sin())
+    let (sin_theta, cos_theta) = theta.sin_cos();
+    (r * cos_theta, r * sin_theta)
 }
 
 /// Converts Cartesian coordinates to polar coordinates.
 fn cartesian_to_polar(x: f64, y: f64) -> (f64, f64) {
-    let r = (x.powi(2) + y.powi(2)).sqrt();
+    let r = x.hypot(y);
     let theta = y.atan2(x);
     (r, theta)
 }
