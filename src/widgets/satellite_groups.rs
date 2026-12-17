@@ -7,7 +7,6 @@ use crate::{
     app::States, config::SatelliteGroupsConfig, event::Event, group::Group, object::Object,
     widgets::window_to_area,
 };
-use anyhow::Result;
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     prelude::*,
@@ -217,14 +216,11 @@ impl From<Group> for Entry {
     }
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
+pub fn handle_event(event: Event, states: &mut States) {
     match event {
-        Event::Update => {
-            handle_update_event(states);
-            Ok(())
-        }
+        Event::Update => handle_update_event(states),
         Event::Mouse(event) => handle_mouse_event(event, states),
-        _ => Ok(()),
+        _ => {}
     }
 }
 
@@ -244,13 +240,13 @@ fn handle_update_event(states: &mut States) {
     }
 }
 
-fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
+fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let state = &mut states.satellite_groups_state;
 
     let global_mouse = Position::new(event.column, event.row);
     let Some(local_mouse) = window_to_area(global_mouse, state.inner_area) else {
         *state.list_state.selected_mut() = None;
-        return Ok(());
+        return;
     };
 
     match event.kind {
@@ -285,6 +281,4 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
         None
     };
     state.list_state.select(index);
-
-    Ok(())
 }

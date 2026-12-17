@@ -1,6 +1,5 @@
 use std::fmt::{Display, Formatter};
 
-use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{prelude::*, widgets::Block};
 use rust_i18n::t;
@@ -107,9 +106,9 @@ impl Tabs<'_> {
     }
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
+pub fn handle_event(event: Event, states: &mut States) {
     if let Event::Key(key) = event {
-        handle_key_event(key, states)?;
+        handle_key_event(key, states);
     }
 
     match states.tab_state.selected {
@@ -118,7 +117,7 @@ pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
     }
 }
 
-fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
+fn handle_key_event(event: KeyEvent, states: &mut States) {
     let state = &mut states.tab_state;
 
     if event.code == KeyCode::Tab {
@@ -128,6 +127,4 @@ fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
             state.selected = state.selected.next();
         }
     }
-
-    Ok(())
 }

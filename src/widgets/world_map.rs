@@ -1,4 +1,3 @@
-use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     prelude::*,
@@ -354,15 +353,15 @@ impl WorldMap<'_> {
     }
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
+pub fn handle_event(event: Event, states: &mut States) {
     match event {
         Event::Key(event) => handle_key_event(event, states),
         Event::Mouse(event) => handle_mouse_event(event, states),
-        _ => Ok(()),
+        _ => {}
     }
 }
 
-fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
+fn handle_key_event(event: KeyEvent, states: &mut States) {
     match event.code {
         KeyCode::Char('[') => states.world_map_state.scroll_map_left(),
         KeyCode::Char(']') => states.world_map_state.scroll_map_right(),
@@ -381,16 +380,14 @@ fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
         }
         _ => {}
     }
-
-    Ok(())
 }
 
-fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
+fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let global_mouse = Position::new(event.column, event.row);
     let inner_area = states.world_map_state.inner_area;
     let Some(local_mouse) = window_to_area(global_mouse, inner_area) else {
         states.shared.hovered_object = None;
-        return Ok(());
+        return;
     };
 
     let nearest_object_index = get_nearest_object_index(states, local_mouse, inner_area);
@@ -412,8 +409,6 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
     }
     states.shared.hovered_object =
         nearest_object_index.map(|index| states.shared.objects[index].clone());
-
-    Ok(())
 }
 
 /// Get the index of the nearest object to the given area position.

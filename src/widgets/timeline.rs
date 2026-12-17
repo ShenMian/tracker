@@ -1,4 +1,3 @@
-use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use ratatui::{
@@ -180,29 +179,26 @@ impl Timeline<'_> {
     }
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
+pub fn handle_event(event: Event, states: &mut States) {
     match event {
         Event::Update => handle_update_event(states),
         Event::Key(event) => handle_key_event(event, states),
         Event::Mouse(event) => handle_mouse_event(event, states),
-        _ => Ok(()),
+        _ => {}
     }
 }
 
-fn handle_update_event(states: &mut States) -> Result<()> {
+fn handle_update_event(states: &mut States) {
     states.timeline_state.update(&states.shared);
-    Ok(())
 }
 
-fn handle_key_event(event: KeyEvent, states: &mut States) -> Result<()> {
+fn handle_key_event(event: KeyEvent, states: &mut States) {
     if let KeyCode::Char('r') = event.code {
         states.shared.time.set_time_offset(SignedDuration::ZERO)
     }
-
-    Ok(())
 }
 
-fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
+fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let state = &mut states.timeline_state;
     let shared = &mut states.shared;
 
@@ -210,7 +206,7 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
     let inner_area = state.inner_area;
     let Some(local_mouse) = window_to_area(global_mouse, inner_area) else {
         state.mouse_position = None;
-        return Ok(());
+        return;
     };
     state.mouse_position = Some(local_mouse);
 
@@ -231,8 +227,6 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
         }
         _ => {}
     }
-
-    Ok(())
 }
 
 /// Converts a position within a rectangular area to a canvas x-coordinate.

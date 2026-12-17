@@ -1,4 +1,3 @@
-use anyhow::Result;
 use crossterm::event::MouseEvent;
 use ratatui::{
     prelude::*,
@@ -176,19 +175,18 @@ fn snap_label_to_shape(ctx: &mut Context, x: f64, y: f64, area: Rect) -> Option<
     ))
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
-    match event {
-        Event::Mouse(event) => handle_mouse_event(event, states),
-        _ => Ok(()),
+pub fn handle_event(event: Event, states: &mut States) {
+    if let Event::Mouse(event) = event {
+        handle_mouse_event(event, states);
     }
 }
 
-fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
+fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let global_mouse = Position::new(event.column, event.row);
     let canvas_area = states.tab_state.sky.canvas_area;
     let Some(local_mouse) = window_to_area(global_mouse, canvas_area) else {
         states.tab_state.sky.mouse_position = None;
-        return Ok(());
+        return;
     };
 
     // Convert window coordinates to canvas coordinates in [-1.0, 1.0].
@@ -198,9 +196,7 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
     let canvas_y = 1.0 - (local_y * 2.0);
     if (canvas_x.powi(2) + canvas_y.powi(2)).sqrt() > 1.0 {
         states.tab_state.sky.mouse_position = None;
-        return Ok(());
+        return;
     }
     states.tab_state.sky.mouse_position = Some((canvas_x, canvas_y));
-
-    Ok(())
 }

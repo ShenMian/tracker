@@ -117,10 +117,12 @@ impl App {
             }
         }
 
-        world_map::handle_event(event, &mut self.states)?;
-        satellite_groups::handle_event(event, &mut self.states)?;
-        tabs::handle_event(event, &mut self.states)?;
-        timeline::handle_event(event, &mut self.states)
+        world_map::handle_event(event, &mut self.states);
+        satellite_groups::handle_event(event, &mut self.states);
+        tabs::handle_event(event, &mut self.states);
+        timeline::handle_event(event, &mut self.states);
+
+        Ok(())
     }
 
     fn handle_key_events(&mut self, event: KeyEvent) {

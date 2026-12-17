@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use anyhow::Result;
 use arboard::Clipboard;
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
@@ -221,20 +220,19 @@ impl Information<'_> {
     }
 }
 
-pub fn handle_event(event: Event, states: &mut States) -> Result<()> {
-    match event {
-        Event::Mouse(event) => handle_mouse_event(event, states),
-        _ => Ok(()),
+pub fn handle_event(event: Event, states: &mut States) {
+    if let Event::Mouse(event) = event {
+        handle_mouse_event(event, states);
     }
 }
 
-fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
+fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let state = &mut states.tab_state.information;
 
     let global_mouse = Position::new(event.column, event.row);
     let Some(local_mouse) = window_to_area(global_mouse, state.inner_area) else {
         *state.table_state.selected_mut() = None;
-        return Ok(());
+        return;
     };
 
     match event.kind {
@@ -261,8 +259,6 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) -> Result<()> {
         None
     };
     state.table_state.select(index);
-
-    Ok(())
 }
 
 /// Truncates a string to fit within the specified width, adding an ellipsis if
