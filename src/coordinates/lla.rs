@@ -103,3 +103,81 @@ impl Lla {
         (country.to_owned(), city.to_owned())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::coordinates::wgs84;
+
+    fn assert_close(actual: f64, expected: f64, tolerance: f64) {
+        assert!(
+            (actual - expected).abs() <= tolerance,
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn to_ecef_converts_reference_points() {
+        let equatorial = Lla::new(0.0, 0.0, 0.0).to_ecef();
+        assert_close(equatorial.x, wgs84::A, 1e-9);
+        assert_close(equatorial.y, 0.0, 1e-9);
+        assert_close(equatorial.z, 0.0, 1e-9);
+
+        let east = Lla::new(0.0, 90.0, 0.0).to_ecef();
+        assert_close(east.x, 0.0, 1e-9);
+        assert_close(east.y, wgs84::A, 1e-9);
+        assert_close(east.z, 0.0, 1e-9);
+
+        let north_pole = Lla::new(90.0, 0.0, 0.0).to_ecef();
+        assert_close(north_pole.x, 0.0, 1e-9);
+        assert_close(north_pole.y, 0.0, 1e-9);
+        assert_close(north_pole.z, wgs84::B, 1e-9);
+
+        let elevated = Lla::new(0.0, 0.0, 400.0).to_ecef();
+        assert_close(elevated.x, wgs84::A + 400.0, 1e-9);
+        assert_close(elevated.y, 0.0, 1e-9);
+        assert_close(elevated.z, 0.0, 1e-9);
+    }
+
+    #[test]
+    fn to_ecef_matches_epsg_wgs84_example() {
+        // EPSG Guidance Note 7-2 example (WGS84 geodetic to geocentric),
+        // independently reproduced with pyproj 3.8.0 / PROJ 9.8.1:
+        // 53°48'33.82"N, 2°07'46.38"E, h = 73 m.
+        let lla = Lla::new(
+            53.0 + 48.0 / 60.0 + 33.82 / 3600.0,
+            2.0 + 7.0 / 60.0 + 46.38 / 3600.0,
+            0.073,
+        );
+        let ecef = lla.to_ecef();
+
+        assert_close(ecef.x, 3771.793967641783, 1e-6);
+        assert_close(ecef.y, 140.25334189961312, 1e-6);
+        assert_close(ecef.z, 5124.304349350536, 1e-6);
+    }
+
+    #[test]
+    fn az_el_reports_cardinal_directions_at_the_equator() {
+        let observer = Lla::new(0.0, 0.0, 0.0);
+        let cases = [
+            (Lla::new(1.0, 0.0, 0.0), 0.0),
+            (Lla::new(0.0, 1.0, 0.0), 90.0),
+            (Lla::new(-1.0, 0.0, 0.0), 180.0),
+            (Lla::new(0.0, -1.0, 0.0), 270.0),
+        ];
+
+        for (target, expected_az) in cases {
+            let (az, _) = target.az_el(&observer);
+            assert_close(az, expected_az, 1e-9);
+        }
+    }
+
+    #[test]
+    fn az_el_reports_zenith_for_an_overhead_target() {
+        let observer = Lla::new(35.0, 139.0, 0.0);
+        let target = Lla::new(35.0, 139.0, 400.0);
+        let (az, el) = target.az_el(&observer);
+        assert!(az.is_finite());
+        assert!(el > 89.999, "expected zenith, got elevation {el}");
+    }
+}
