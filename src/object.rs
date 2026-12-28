@@ -1,8 +1,8 @@
 use jiff::{SignedDuration, Timestamp};
 
 use crate::{
+    astro::{epoch_from_utc, gmst_from_jd_utc},
     coordinates::{Lla, Teme},
-    utils::*,
 };
 
 const SECONDS_PER_DAY: f64 = 24.0 * 60.0 * 60.0;

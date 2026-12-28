@@ -3,6 +3,7 @@ use rust_i18n::i18n;
 i18n!("locales", fallback = "en");
 
 pub mod app;
+pub mod astro;
 pub mod config;
 pub mod coordinates;
 pub mod event;
