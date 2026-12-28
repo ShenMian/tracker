@@ -7,6 +7,7 @@ pub mod astro;
 pub mod config;
 pub mod coordinates;
 pub mod event;
+pub mod geocoder;
 pub mod group;
 pub mod object;
 pub mod orbit;

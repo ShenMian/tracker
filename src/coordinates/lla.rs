@@ -1,12 +1,6 @@
-use std::sync::LazyLock;
-
-use reverse_geocoder::ReverseGeocoder;
 use serde::Deserialize;
 
 use super::Ecef;
-
-/// Reverse geocoder instance used to convert coordinates to location names.
-static GEOCODER: LazyLock<ReverseGeocoder> = LazyLock::new(ReverseGeocoder::new);
 
 /// A position in geodetic coordinates.
 #[derive(Clone, PartialEq, Debug, Deserialize)]
@@ -86,17 +80,6 @@ impl Lla {
         }
 
         (az_deg, el_deg)
-    }
-
-    /// Returns the city and country name.
-    pub fn country_city(&self) -> (String, String) {
-        let record = GEOCODER.search((self.lat, self.lon)).record;
-        let city = &record.name;
-        let country = match isocountry::CountryCode::for_alpha2(&record.cc) {
-            Ok(code) => code.name(),
-            Err(_) => "Unknown",
-        };
-        (country.to_owned(), city.to_owned())
     }
 }
 

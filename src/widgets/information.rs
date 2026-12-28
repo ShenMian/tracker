@@ -15,6 +15,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use crate::{
     app::States,
     event::Event,
+    geocoder,
     object::Object,
     shared_state::SharedState,
     widgets::{centered_paragraph, window_to_area},
@@ -154,7 +155,7 @@ impl Information<'_> {
             self.state.table_state = TableState::default();
             return;
         };
-        let (country, city) = state.position.country_city();
+        let (country, city) = geocoder::country_city(&state.position);
         let elements = object.elements();
         self.state.table_entries = vec![
             (

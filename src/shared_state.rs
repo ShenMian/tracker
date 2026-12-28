@@ -1,6 +1,6 @@
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{config::SkyConfig, coordinates::Lla, object::Object};
+use crate::{config::SkyConfig, coordinates::Lla, geocoder, object::Object};
 
 /// Shared state accessible by all widgets.
 #[derive(Default)]
@@ -22,7 +22,7 @@ impl SharedState {
         let ground_station = sky_config.ground_station.map(|station| Station {
             name: station
                 .name
-                .unwrap_or_else(|| station.position.country_city().1),
+                .unwrap_or_else(|| geocoder::country_city(&station.position).1),
             position: station.position,
         });
 
