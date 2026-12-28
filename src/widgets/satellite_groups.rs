@@ -56,6 +56,7 @@ impl SatelliteGroupsState {
 
     /// Spawns async task to load orbital elements for a single entry.
     fn load_entry(&mut self, index: usize) {
+        self.cancel_entry_loading(index);
         let entry = &mut self.list_entries[index];
         let tx = self.update_sender.clone();
         let group = entry.group.clone();
