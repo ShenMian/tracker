@@ -9,7 +9,7 @@ pub mod coordinates;
 pub mod event;
 pub mod group;
 pub mod object;
+pub mod orbit;
 pub mod shared_state;
 pub mod tui;
-pub mod utils;
 pub mod widgets;

@@ -14,8 +14,8 @@ use crate::{
     coordinates::Lla,
     event::Event,
     object::Object,
+    orbit::{MIN_VISIBLE_ELEVATION, calculate_sky_track},
     shared_state::SharedState,
-    utils::*,
     widgets::{centered_paragraph, window_to_area},
 };
 

@@ -16,8 +16,8 @@ use crate::{
     astro::{calculate_terminator, is_daylight, subsolar_point, wrap_longitude_deg},
     config::WorldMapConfig,
     event::Event,
+    orbit::{calculate_ground_track, calculate_visibility_area},
     shared_state::SharedState,
-    utils::{calculate_ground_track, calculate_visibility_area},
     widgets::window_to_area,
 };
 

@@ -9,8 +9,8 @@ use ratatui::{
 };
 
 use crate::{
-    app::States, config::TimelineConfig, event::Event, shared_state::SharedState,
-    utils::calculate_pass_times, widgets::window_to_area,
+    app::States, config::TimelineConfig, event::Event, orbit::calculate_pass_times,
+    shared_state::SharedState, widgets::window_to_area,
 };
 
 const SECS_PER_HOUR: f64 = 3600.0;
