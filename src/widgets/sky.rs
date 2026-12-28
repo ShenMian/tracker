@@ -68,7 +68,7 @@ impl Widget for Sky<'_> {
             return;
         };
 
-        let Some(object) = &self.shared.selected_object else {
+        let Some(object) = self.shared.selected_object() else {
             centered_paragraph(t!("no_object_selected").dark_gray())
                 .render(self.state.inner_area, buf);
             return;

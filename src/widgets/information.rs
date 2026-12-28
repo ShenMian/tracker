@@ -68,7 +68,7 @@ impl Widget for Information<'_> {
         self.state.inner_area = block.inner(area);
         block.render(area, buf);
 
-        if let Some(object) = &self.shared.selected_object {
+        if let Some(object) = self.shared.selected_object() {
             self.render_table(buf, object);
             self.render_scrollbar(area, buf);
         } else {

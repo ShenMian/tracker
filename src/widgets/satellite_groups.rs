@@ -4,8 +4,13 @@ use std::time::{Duration, Instant};
 use tokio::{sync::mpsc, task::AbortHandle};
 
 use crate::{
-    app::States, celestrak, config::SatelliteGroupsConfig, event::Event, group::Group,
-    object::Object, widgets::window_to_area,
+    app::States,
+    celestrak,
+    config::{GroupIdentifier, SatelliteGroupsConfig},
+    event::Event,
+    group::Group,
+    object::Object,
+    widgets::window_to_area,
 };
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
@@ -87,23 +92,23 @@ impl SatelliteGroupsState {
         }
     }
 
-    /// Polls for async entry update results and returns new objects.
-    pub fn poll_entry_updates(&mut self) -> Vec<Object> {
-        let mut new_objects = Vec::new();
+    /// Polls for async entry update results and returns loaded group objects.
+    pub fn poll_entry_updates(&mut self) -> Vec<(GroupIdentifier, Vec<Object>)> {
+        let mut updates = Vec::new();
         while let Ok(result) = self.update_receiver.try_recv() {
             let entry = &mut self.list_entries[result.index];
             entry.abort_handle = None;
             if let Some(elements) = result.elements {
-                new_objects.par_extend(
-                    elements
-                        .into_par_iter()
-                        .filter_map(|elements| Object::from_elements(elements).ok()),
-                );
+                let objects = elements
+                    .into_par_iter()
+                    .filter_map(|elements| Object::from_elements(elements).ok())
+                    .collect();
+                updates.push((entry.group.identifier().clone(), objects));
             } else {
                 entry.selected = false;
             }
         }
-        new_objects
+        updates
     }
 
     fn scroll_up(&mut self) {
@@ -239,12 +244,13 @@ fn handle_update_event(states: &mut States) {
     let state = &mut states.satellite_groups_state;
 
     // Poll for async update results
-    let new_objects = state.poll_entry_updates();
-    states.shared.objects.extend(new_objects);
+    for (group_id, objects) in state.poll_entry_updates() {
+        states.shared.catalog.insert_group(group_id, objects);
+    }
+    states.shared.prune_selection();
 
     let now = Instant::now();
     if now.duration_since(state.last_update_instant) >= state.cache_lifetime {
-        states.shared.objects.clear();
         state.reload_selected_entries();
         state.last_update_instant = now;
     }
@@ -265,13 +271,14 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
             if let Some(index) = state.select_row_at(local_mouse.y) {
                 let was_selected = state.list_entries[index].selected;
                 state.list_entries[index].selected = !was_selected;
-                states.shared.selected_object = None;
 
                 if was_selected {
-                    // Deselecting: cancel if loading
+                    // Deselecting: cancel if loading and remove only its unique
+                    // members
                     state.cancel_entry_loading(index);
-                    states.shared.objects.clear();
-                    state.reload_selected_entries();
+                    let group_id = state.list_entries[index].group.identifier();
+                    states.shared.catalog.remove_group(group_id);
+                    states.shared.prune_selection();
                 } else {
                     // Selecting: start loading
                     state.load_entry(index);

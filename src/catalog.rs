@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use rayon::prelude::*;
+
 use crate::{config::GroupIdentifier, object::Object};
 
 /// Unique NORAD catalog identifier for a satellite.
@@ -37,6 +39,11 @@ impl SatelliteCatalog {
     /// Returns an iterator over all loaded satellite objects.
     pub fn iter(&self) -> impl Iterator<Item = (NoradId, &Object)> {
         self.objects.iter().map(|(&id, object)| (id, object))
+    }
+
+    /// Returns a parallel iterator over all loaded satellite objects.
+    pub fn par_iter(&self) -> impl ParallelIterator<Item = (NoradId, &Object)> {
+        self.objects.par_iter().map(|(&id, object)| (id, object))
     }
 
     /// Inserts or replaces the members belonging to `group`.

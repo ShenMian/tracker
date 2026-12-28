@@ -43,7 +43,7 @@ impl TimelineState {
 
     /// Recomputes the cached pass times for the selected object.
     fn update(&mut self, shared: &SharedState) {
-        let (Some(object), Some(station)) = (&shared.selected_object, &shared.ground_station)
+        let (Some(object), Some(station)) = (shared.selected_object(), &shared.ground_station)
         else {
             self.pass_times.clear();
             return;

@@ -14,6 +14,7 @@ use rust_i18n::t;
 use crate::{
     app::States,
     astro::{calculate_terminator, is_daylight, subsolar_point, wrap_longitude_deg},
+    catalog::NoradId,
     config::WorldMapConfig,
     event::Event,
     orbit::{calculate_ground_track, calculate_visibility_area},
@@ -115,7 +116,7 @@ impl WorldMap<'_> {
 
         // Show follow mode indicator if enabled
         if self.state.follow_object {
-            let style = if self.shared.selected_object.is_none() {
+            let style = if self.shared.selected_id.is_none() {
                 Style::new().dark_gray()
             } else {
                 Style::new().green().slow_blink()
@@ -132,7 +133,7 @@ impl WorldMap<'_> {
     fn render_map(&mut self, buf: &mut Buffer) {
         // Follow the longitude of the selected object
         if self.state.follow_object
-            && let Some(selected) = &self.shared.selected_object
+            && let Some(selected) = self.shared.selected_object()
             && let Ok(object_state) = selected.predict(&self.shared.time.time())
         {
             self.state.lon_offset +=
@@ -268,11 +269,11 @@ impl WorldMap<'_> {
 
         for (text, state) in self
             .shared
-            .objects
+            .catalog
             .par_iter()
-            .filter_map(|object| {
+            .filter_map(|(_, object)| {
                 let object_name = object.name().unwrap_or(Self::UNKNOWN_NAME);
-                let text = if self.shared.selected_object.is_none() {
+                let text = if self.shared.selected_id.is_none() {
                     Self::OBJECT_SYMBOL.light_red() + format!(" {object_name}").white()
                 } else {
                     Self::OBJECT_SYMBOL.red() + format!(" {object_name}").dark_gray()
@@ -287,7 +288,7 @@ impl WorldMap<'_> {
 
     /// Draws the highlight and trajectory for the selected or hovered object.
     fn draw_object_highlight(&self, ctx: &mut Context) {
-        if let Some(selected) = &self.shared.selected_object {
+        if let Some(selected) = self.shared.selected_object() {
             // Draw the trajectory
             Self::draw_lines(
                 ctx,
@@ -303,7 +304,7 @@ impl WorldMap<'_> {
                 return;
             };
             self.draw_label(ctx, object_state.longitude(), object_state.latitude(), text);
-        } else if let Some(hovered) = &self.shared.hovered_object {
+        } else if let Some(hovered) = self.shared.hovered_object() {
             // Highlight the hovered object
             let object_name = hovered.name().unwrap_or(Self::UNKNOWN_NAME);
             let text = Self::OBJECT_SYMBOL.light_red().reversed()
@@ -318,7 +319,7 @@ impl WorldMap<'_> {
 
     /// Draws the visibility area for the selected object.
     fn draw_visibility_area(&self, ctx: &mut Context) {
-        let Some(object) = &self.shared.selected_object else {
+        let Some(object) = self.shared.selected_object() else {
             return;
         };
         let Ok(object_state) = object.predict(&self.shared.time.time()) else {
@@ -398,18 +399,17 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     let global_mouse = Position::new(event.column, event.row);
     let inner_area = states.world_map_state.inner_area;
     let Some(local_mouse) = window_to_area(global_mouse, inner_area) else {
-        states.shared.hovered_object = None;
+        states.shared.hovered_id = None;
         return;
     };
 
-    let nearest_object_index = get_nearest_object_index(states, local_mouse, inner_area);
+    let nearest_id = get_nearest_object_id(states, local_mouse, inner_area);
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => {
-            states.shared.selected_object =
-                nearest_object_index.map(|index| states.shared.objects[index].clone());
+            states.shared.selected_id = nearest_id;
         }
         MouseEventKind::Down(MouseButton::Right) => {
-            states.shared.selected_object = None;
+            states.shared.selected_id = None;
         }
         MouseEventKind::ScrollUp => {
             states.world_map_state.scroll_map_left();
@@ -419,24 +419,18 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
         }
         _ => {}
     }
-    states.shared.hovered_object =
-        nearest_object_index.map(|index| states.shared.objects[index].clone());
+    states.shared.hovered_id = nearest_id;
 }
 
-/// Get the index of the nearest object to the given area position.
-fn get_nearest_object_index(
-    states: &States,
-    position: Position,
-    inner_area: Rect,
-) -> Option<usize> {
+/// Get the NORAD ID of the nearest object to the given area position.
+fn get_nearest_object_id(states: &States, position: Position, inner_area: Rect) -> Option<NoradId> {
     let time = states.shared.time.time();
 
     states
         .shared
-        .objects
+        .catalog
         .par_iter()
-        .enumerate()
-        .filter_map(|(index, obj)| {
+        .filter_map(|(id, obj)| {
             let state = obj.predict(&time).ok()?;
             // Convert to area position
             let (x, y) = lon_lat_to_area(
@@ -446,10 +440,10 @@ fn get_nearest_object_index(
             );
             let distance =
                 (x as i32 - position.x as i32).abs() + (y as i32 - position.y as i32).abs() * 2;
-            Some((distance, index))
+            Some((distance, id))
         })
         .min()
-        .map(|(_, index)| index)
+        .map(|(_, id)| id)
 }
 
 /// Converts area coordinates to the geographic coordinate at the cell centre.

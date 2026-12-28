@@ -1,16 +1,23 @@
 use jiff::{SignedDuration, Timestamp};
 
-use crate::{config::SkyConfig, coordinates::Lla, geocoder, object::Object};
+use crate::{
+    catalog::{NoradId, SatelliteCatalog},
+    config::SkyConfig,
+    coordinates::Lla,
+    geocoder,
+    object::Object,
+};
 
 /// Shared state accessible by all widgets.
 #[derive(Default)]
 pub struct SharedState {
-    /// Collection of objects loaded from the selected satellite groups.
-    pub objects: Vec<Object>,
-    /// Selected satellite object.
-    pub selected_object: Option<Object>,
-    /// Hovered satellite object.
-    pub hovered_object: Option<Object>,
+    /// Deduplicated collection of objects loaded from the selected satellite
+    /// groups.
+    pub catalog: SatelliteCatalog,
+    /// Selected satellite NORAD ID.
+    pub selected_id: Option<NoradId>,
+    /// Hovered satellite NORAD ID.
+    pub hovered_id: Option<NoradId>,
     /// Simulation time state.
     pub time: TimeState,
     /// Configured ground station.
@@ -29,6 +36,29 @@ impl SharedState {
         Self {
             ground_station,
             ..Self::default()
+        }
+    }
+
+    /// Returns the currently selected satellite object, if still loaded.
+    pub fn selected_object(&self) -> Option<&Object> {
+        self.selected_id.and_then(|id| self.catalog.get(id))
+    }
+
+    /// Returns the currently hovered satellite object, if still loaded.
+    pub fn hovered_object(&self) -> Option<&Object> {
+        self.hovered_id.and_then(|id| self.catalog.get(id))
+    }
+
+    /// Clears selection or hover IDs that are no longer present in the catalog.
+    pub fn prune_selection(&mut self) {
+        if self
+            .selected_id
+            .is_some_and(|id| !self.catalog.contains(id))
+        {
+            self.selected_id = None;
+        }
+        if self.hovered_id.is_some_and(|id| !self.catalog.contains(id)) {
+            self.hovered_id = None;
         }
     }
 }
