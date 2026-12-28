@@ -1,22 +1,6 @@
 use anyhow::{Context as _, Result};
 use clap::Parser;
-use rust_i18n::i18n;
-
-i18n!("locales", fallback = "en");
-
-mod app;
-mod config;
-mod coordinates;
-mod event;
-mod group;
-mod object;
-mod shared_state;
-mod tui;
-mod utils;
-mod widgets;
-
-use app::App;
-use config::Config;
+use tracker::{app::App, config::Config};
 
 #[derive(Parser)]
 #[command(version)]
