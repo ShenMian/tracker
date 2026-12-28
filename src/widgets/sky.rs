@@ -118,7 +118,10 @@ impl Sky<'_> {
 
         let time = self.shared.time.time();
 
-        let points = calculate_sky_track(object, station_position, &time);
+        let points = calculate_sky_track(object, station_position, &time)
+            .into_iter()
+            .map(|(az, el)| az_el_to_canvas(az, el))
+            .collect();
         Self::draw_lines(ctx, points, Color::LightBlue);
 
         // Draw current satellite position if visible
@@ -187,4 +190,34 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
         return;
     }
     states.tab_state.sky.mouse_position = Some((canvas_x, canvas_y));
+}
+
+/// Converts azimuth and elevation to canvas coordinates.
+///
+/// Canvas is a unit circle using a Cartesian coordinate system.
+fn az_el_to_canvas(az: f64, el: f64) -> (f64, f64) {
+    let r = 1.0 - (el / 90.0);
+    debug_assert!((0.0..=1.0).contains(&r));
+    polar_to_cartesian(r, (-az + 90.0).to_radians())
+}
+
+/// Converts canvas coordinates to azimuth and elevation.
+fn canvas_to_az_el(x: f64, y: f64) -> (f64, f64) {
+    let (r, theta) = cartesian_to_polar(x, y);
+    let el = (1.0 - r) * 90.0;
+    let az = (90.0 - theta.to_degrees()).rem_euclid(360.0);
+    (az, el)
+}
+
+/// Converts polar coordinates to Cartesian coordinates.
+fn polar_to_cartesian(r: f64, theta: f64) -> (f64, f64) {
+    let (sin_theta, cos_theta) = theta.sin_cos();
+    (r * cos_theta, r * sin_theta)
+}
+
+/// Converts Cartesian coordinates to polar coordinates.
+fn cartesian_to_polar(x: f64, y: f64) -> (f64, f64) {
+    let r = x.hypot(y);
+    let theta = y.atan2(x);
+    (r, theta)
 }

@@ -196,7 +196,8 @@ pub fn calculate_visibility_area(position: &Lla) -> Vec<(f64, f64)> {
     points
 }
 
-/// Calculates sky track points for the object as seen from a ground station.
+/// Calculates sky track points `(azimuth, elevation)` in degrees for the
+/// object as seen from a ground station.
 pub fn calculate_sky_track(
     object: &Object,
     ground_station: &Lla,
@@ -217,7 +218,7 @@ pub fn calculate_sky_track(
             if el < MIN_VISIBLE_ELEVATION {
                 return None;
             }
-            Some(az_el_to_canvas(az, el))
+            Some((az, el))
         })
         .collect()
 }
@@ -264,37 +265,6 @@ pub fn calculate_pass_times(
     }
 
     pass_segments
-}
-
-/// Converts azimuth and elevation to canvas coordinates.
-///
-/// Canvas is a unit circle using a Cartesian coordinate system.
-pub fn az_el_to_canvas(az: f64, el: f64) -> (f64, f64) {
-    let r = 1.0 - (el / 90.0);
-    debug_assert!((0.0..=1.0).contains(&r));
-    let (x, y) = polar_to_cartesian(r, (-az + 90.0).to_radians());
-    (x, y)
-}
-
-/// Converts canvas coordinates to azimuth and elevation.
-pub fn canvas_to_az_el(x: f64, y: f64) -> (f64, f64) {
-    let (r, theta) = cartesian_to_polar(x, y);
-    let el = (1.0 - r) * 90.0;
-    let az = (90.0 - theta.to_degrees()).rem_euclid(360.0);
-    (az, el)
-}
-
-/// Converts polar coordinates to Cartesian coordinates.
-fn polar_to_cartesian(r: f64, theta: f64) -> (f64, f64) {
-    let (sin_theta, cos_theta) = theta.sin_cos();
-    (r * cos_theta, r * sin_theta)
-}
-
-/// Converts Cartesian coordinates to polar coordinates.
-fn cartesian_to_polar(x: f64, y: f64) -> (f64, f64) {
-    let r = x.hypot(y);
-    let theta = y.atan2(x);
-    (r, theta)
 }
 
 /// Wraps a value to the range [-180, 180].
