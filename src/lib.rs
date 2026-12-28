@@ -4,6 +4,7 @@ i18n!("locales", fallback = "en");
 
 pub mod app;
 pub mod astro;
+pub mod celestrak;
 pub mod config;
 pub mod coordinates;
 pub mod event;

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use tokio::{sync::mpsc, task::AbortHandle};
 
 use crate::{
-    app::States, config::SatelliteGroupsConfig, event::Event, group::Group, object::Object,
-    widgets::window_to_area,
+    app::States, celestrak, config::SatelliteGroupsConfig, event::Event, group::Group,
+    object::Object, widgets::window_to_area,
 };
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
@@ -62,7 +62,9 @@ impl SatelliteGroupsState {
         let group = entry.group.clone();
         let cache_lifetime = self.cache_lifetime;
         let handle = tokio::spawn(async move {
-            let elements = group.get_elements(cache_lifetime).await.ok();
+            let elements = celestrak::get_elements(group.identifier(), cache_lifetime)
+                .await
+                .ok();
             let _ = tx.send(UpdateResult { index, elements });
         });
         entry.abort_handle = Some(handle.abort_handle());
