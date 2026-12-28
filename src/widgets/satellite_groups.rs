@@ -116,6 +116,13 @@ impl SatelliteGroupsState {
             .len()
             .saturating_sub(self.inner_area.height as usize)
     }
+
+    fn select_row_at(&mut self, y: u16) -> Option<usize> {
+        let row = y as usize + self.list_state.offset();
+        let index = (row < self.list_entries.len()).then_some(row);
+        self.list_state.select(index);
+        index
+    }
 }
 
 impl Default for SatelliteGroupsState {
@@ -252,7 +259,7 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => {
             // Toggle selection of the clicked entry.
-            if let Some(index) = state.list_state.selected() {
+            if let Some(index) = state.select_row_at(local_mouse.y) {
                 let was_selected = state.list_entries[index].selected;
                 state.list_entries[index].selected = !was_selected;
                 states.shared.selected_object = None;
@@ -268,17 +275,16 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
                 }
             }
         }
-        MouseEventKind::ScrollUp => state.scroll_up(),
-        MouseEventKind::ScrollDown => state.scroll_down(),
-        _ => {}
+        MouseEventKind::ScrollUp => {
+            state.scroll_up();
+            state.select_row_at(local_mouse.y);
+        }
+        MouseEventKind::ScrollDown => {
+            state.scroll_down();
+            state.select_row_at(local_mouse.y);
+        }
+        _ => {
+            state.select_row_at(local_mouse.y);
+        }
     }
-
-    // Highlight the hovered entry.
-    let row = local_mouse.y as usize + state.list_state.offset();
-    let index = if row < state.list_entries.len() {
-        Some(row)
-    } else {
-        None
-    };
-    state.list_state.select(index);
 }

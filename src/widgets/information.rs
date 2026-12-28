@@ -52,6 +52,13 @@ impl InformationState {
             .len()
             .saturating_sub(self.inner_area.height as usize)
     }
+
+    fn select_row_at(&mut self, y: u16) -> Option<usize> {
+        let row = y as usize + self.table_state.offset();
+        let index = (row < self.table_entries.len()).then_some(row);
+        self.table_state.select(index);
+        index
+    }
 }
 
 impl Widget for Information<'_> {
@@ -238,25 +245,25 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => {
             // Copy the clicked value to the clipboard.
-            if let Some(index) = state.table_state.selected()
+            if let Some(index) = state.select_row_at(local_mouse.y)
                 && let Some((_, value)) = state.table_entries.get(index)
                 && let Ok(mut clipboard) = Clipboard::new()
             {
                 let _ = clipboard.set_text(value);
             }
         }
-        MouseEventKind::ScrollUp => state.scroll_up(),
-        MouseEventKind::ScrollDown => state.scroll_down(),
-        _ => {}
+        MouseEventKind::ScrollUp => {
+            state.scroll_up();
+            state.select_row_at(local_mouse.y);
+        }
+        MouseEventKind::ScrollDown => {
+            state.scroll_down();
+            state.select_row_at(local_mouse.y);
+        }
+        _ => {
+            state.select_row_at(local_mouse.y);
+        }
     }
-    // Highlight the hovered row.
-    let row = local_mouse.y as usize + state.table_state.offset();
-    let index = if row < state.table_entries.len() {
-        Some(row)
-    } else {
-        None
-    };
-    state.table_state.select(index);
 }
 
 /// Truncates a string to fit within the specified width, adding an ellipsis if
