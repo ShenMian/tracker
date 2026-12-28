@@ -494,9 +494,12 @@ fn lon_lat_to_area(lon: f64, lat: f64, area: Rect) -> (u16, u16) {
     debug_assert!((-180.0..=180.0).contains(&lon));
     debug_assert!((-90.0..=90.0).contains(&lat));
 
-    let x = ((lon + 180.0) * area.width as f64 / 360.0) - 1.0;
-    let y = ((90.0 - lat) * area.height as f64 / 180.0) - 1.0;
-    (x.round() as u16, y.round() as u16)
+    let x = ((lon + 180.0) / 360.0 * f64::from(area.width)).floor() as u16;
+    let y = ((90.0 - lat) / 180.0 * f64::from(area.height)).floor() as u16;
+    (
+        x.min(area.width.saturating_sub(1)),
+        y.min(area.height.saturating_sub(1)),
+    )
 }
 
 #[expect(dead_code)]
