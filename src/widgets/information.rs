@@ -239,12 +239,10 @@ fn handle_mouse_event(event: MouseEvent, states: &mut States) {
         MouseEventKind::Down(MouseButton::Left) => {
             // Copy the clicked value to the clipboard.
             if let Some(index) = state.table_state.selected()
+                && let Some((_, value)) = state.table_entries.get(index)
                 && let Ok(mut clipboard) = Clipboard::new()
             {
-                let value = &state.table_entries[index].1;
-                clipboard
-                    .set_text(value)
-                    .expect("failed to copy to clipboard");
+                let _ = clipboard.set_text(value);
             }
         }
         MouseEventKind::ScrollUp => state.scroll_up(),
