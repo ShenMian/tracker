@@ -22,7 +22,7 @@ impl SharedState {
         let ground_station = sky_config.ground_station.map(|station| Station {
             name: station
                 .name
-                .unwrap_or_else(|| geocoder::country_city(&station.position).1),
+                .unwrap_or_else(|| geocoder::city(&station.position)),
             position: station.position,
         });
 
